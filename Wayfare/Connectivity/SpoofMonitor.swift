@@ -23,7 +23,7 @@ final class SpoofMonitor {
 
     private let presenter = NotificationPresenter()
     private var lostPending = false
-    private var mismatch = false
+    private(set) var mismatch = false
     private var mismatchSince: Date?
     private var lastJump = Date.distantPast
     private var lastDeadman = Date.distantPast
