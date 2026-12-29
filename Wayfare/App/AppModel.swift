@@ -1,4 +1,4 @@
-@preconcurrency import CoreLocation
+﻿@preconcurrency import CoreLocation
 import Foundation
 @preconcurrency import MapKit
 import Observation
@@ -30,7 +30,7 @@ final class AppModel {
     let connection: ConnectionManager
     let planner = TripPlanner()
     let runner = TripRunner()
-    let joystick = JoystickController()
+    let autoMove = AutoMovementController()
     let search = SearchModel()
     let isDemo: Bool
 
@@ -61,7 +61,7 @@ final class AppModel {
         self.settings = settings
         connection = ConnectionManager(backend: BackendFactory.make(demo: demo), demo: demo)
         connection.settings = { [unowned settings] in (settings.extraKeepAlive, settings.showLocationIndicator, settings.portOverride) }
-        joystick.onPosition = { [weak self] c in
+        autoMove.onPosition = { [weak self] c in
             guard let self else { return }
             self.simulatedPosition = c
             Task { await self.connection.send(c) }
@@ -116,13 +116,13 @@ final class AppModel {
     func teleport(to coordinate: Coordinate, name: String) {
         saveTripHistoryIfPossible()
         runner.stop()
-        joystick.stop()
+        autoMove.stop()
         isPlanning = false
         teleportCount += 1
         simulatedPosition = coordinate
         if let modelContext { RecentLocation.record(name: name, coordinate: coordinate, in: modelContext) }
         Log.location.info(String(format: "Teleport to %.5f, %.5f", coordinate.latitude, coordinate.longitude))
-        holdPosition(at: coordinate)
+        beginAutoMove(at: coordinate)
         sheetDetent = .height(120)
     }
 
@@ -152,7 +152,7 @@ final class AppModel {
         driftTask = nil
         driftState = nil
         runner.stop()
-        joystick.stop()
+        autoMove.stop()
         simulatedPosition = nil
         Task { await connection.stopSimulation() }
     }
@@ -223,7 +223,7 @@ final class AppModel {
 
     func startTrip() {
         guard let option = planner.selectedOption else { return }
-        joystick.stop()
+        autoMove.stop()
         driftTask?.cancel()
         driftTask = nil
         tripStartCount += 1
@@ -248,25 +248,25 @@ final class AppModel {
 
     // MARK: Manual movement
 
-    func beginJoystick() {
-        guard let start = simulatedPosition ?? selectedPin?.coordinate else {
-            alertMessage = "Choose a starting location on the map before opening manual movement."
-            return
-        }
+    func beginAutoMove(at coordinate: Coordinate? = nil) {
+    guard let pos = coordinate ?? simulatedPosition, pos.isValid else { return }
+    runner.stop()
+    autoMove.start(at: pos)
+    Task { await connection.send(pos) }
+}
         saveTripHistoryIfPossible()
         runner.stop()
         driftTask?.cancel()
         driftTask = nil
-        joystick.start(at: start)
-        activeSheet = .joystick
+        autoMove.start(at: start)
         Task { await connection.send(start) }
     }
 
-    func stopJoystick() {
-        let last = joystick.position ?? simulatedPosition
-        joystick.stop()
-        if let last { holdPosition(at: last) }
-    }
+    func stopAutoMove() {
+    let last = autoMove.position ?? simulatedPosition
+    autoMove.stop()
+    if let last { holdPosition(at: last) }
+}
 
     private func saveTripHistoryIfPossible() {
         guard let context = modelContext, let state = runner.state, savedTripID != runner.tripID else { return }

@@ -1,4 +1,4 @@
-import SwiftData
+﻿import SwiftData
 import SwiftUI
 import UIKit
 import WayfareCore
@@ -31,7 +31,7 @@ struct BottomSheet: View {
                 case .library: LibraryView()
                 case .settings: SettingsView()
                 case .onboarding: OnboardingView().interactiveDismissDisabled()
-                case .joystick: JoystickView()
+                case .joystick: EmptyView()
                 }
             }
             .modelAlerts(enabled: true)
@@ -133,7 +133,7 @@ struct IdleSheetView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("WireGuard tunnel", systemImage: "network.badge.shield.half.filled")
                 .font(.headline)
-            Text("Add the wayfare tunnel to WireGuard once, then turn it on. If WireGuard isn't in the share sheet, save the file and import it in WireGuard with + › Create from file or archive.")
+            Text("Add the wayfare tunnel to WireGuard once, then turn it on. If WireGuard isn't in the share sheet, save the file and import it in WireGuard with + â€º Create from file or archive.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             WireGuardCardButtons()
@@ -152,7 +152,7 @@ struct IdleSheetView: View {
                     .font(.title3)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.connection.summary.title).font(.headline)
-                    Text(model.connection.lastError ?? "Connecting to this iPhone's developer services…")
+                    Text(model.connection.lastError ?? "Connecting to this iPhone's developer servicesâ€¦")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
@@ -238,7 +238,7 @@ struct SearchResultsView: View {
             } else if search.isSearching && search.completions.isEmpty {
                 HStack {
                     ProgressView()
-                    Text("Searching…").foregroundStyle(.secondary)
+                    Text("Searchingâ€¦").foregroundStyle(.secondary)
                 }
                 .listRowBackground(Color.clear)
             } else if search.completions.isEmpty {
