@@ -52,6 +52,10 @@ struct RootView: View {
                 if !model.isDemo, model.connection.keeper.authorization == .notDetermined {
                     model.connection.keeper.requestAuthorization()
                 }
+                Life360Watchdog.shared.spoofed = { [weak model] in
+                    guard let connection = model?.connection, connection.isSimulating else { return nil }
+                    return connection.lastCoordinate
+                }
                 await model.connection.bootstrap()
                 if model.isDemo {
                     model.settings.hasCompletedOnboarding = true
