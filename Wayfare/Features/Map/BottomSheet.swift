@@ -1,4 +1,3 @@
-
 import SwiftData
 import SwiftUI
 import UIKit
@@ -32,7 +31,6 @@ struct BottomSheet: View {
                 case .library: LibraryView()
                 case .settings: SettingsView()
                 case .onboarding: OnboardingView().interactiveDismissDisabled()
-                case .joystick: EmptyView()
                 }
             }
             .modelAlerts(enabled: true)
@@ -52,19 +50,13 @@ private struct ModelAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Import pairing file?", isPresented: Binding(
-                get: { enabled && model.pendingPairingData != nil },
-                set: { if !$0 { model.pendingPairingData = nil } }
-            )) {
+            .alert("Import pairing file?", isPresented: Binding(get: { enabled && model.pendingPairingData != nil }, set: { if !$0 { model.pendingPairingData = nil } })) {
                 Button("Import") { model.confirmPendingPairing() }
                 Button("Cancel", role: .cancel) { model.pendingPairingData = nil }
             } message: {
                 Text("Another app sent wayfare a pairing file. It lets wayfare control developer services on this iPhone. Import it only if you asked for it.")
             }
-            .alert("Something went wrong", isPresented: Binding(
-                get: { enabled && model.alertMessage != nil },
-                set: { if !$0 { model.alertMessage = nil } }
-            )) {
+            .alert("Something went wrong", isPresented: Binding(get: { enabled && model.alertMessage != nil }, set: { if !$0 { model.alertMessage = nil } })) {
                 Button("OK", role: .cancel) { model.alertMessage = nil }
             } message: {
                 Text(model.alertMessage ?? "")
@@ -73,9 +65,7 @@ private struct ModelAlerts: ViewModifier {
 }
 
 private extension View {
-    func modelAlerts(enabled: Bool) -> some View {
-        modifier(ModelAlerts(enabled: enabled))
-    }
+    func modelAlerts(enabled: Bool) -> some View { modifier(ModelAlerts(enabled: enabled)) }
 }
 
 // MARK: Idle
@@ -91,28 +81,17 @@ struct IdleSheetView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-
                 if !model.connection.isReady && !model.isDemo {
                     connectionHint
                     if !model.connection.status(.tunnel).isOK {
                         tunnelCard
                     }
                 }
-
-                section("Saved", items: saved.prefix(8).map {
-                    ($0.name, $0.coordinate, "star.fill", $0)
-                })
-
-                section("Recent", items: recents.prefix(10).map {
-                    ($0.name, $0.coordinate, "clock", nil)
-                })
-
+                section("Saved", items: saved.prefix(8).map { ($0.name, $0.coordinate, "star.fill", $0) })
+                section("Recent", items: recents.prefix(10).map { ($0.name, $0.coordinate, "clock", nil) })
                 if saved.isEmpty && recents.isEmpty {
-                    MessageView(
-                        systemImage: "hand.tap",
-                        title: "Drop a pin to begin",
-                        message: "Touch and hold anywhere on the map, or search for a place. Then tap Teleport or Start trip."
-                    )
+                    MessageView(systemImage: "hand.tap", title: "Drop a pin to begin",
+                                message: "Touch and hold anywhere on the map, or search for a place. Then tap Teleport or Start trip.")
                 }
             }
             .padding(.horizontal, 20)
@@ -126,20 +105,12 @@ struct IdleSheetView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("wayfare")
-                    .font(.title2.bold())
-
-                Text(model.isSimulating
-                     ? "Holding a simulated location"
-                     : "Long-press the map to pick a place")
+                Text("wayfare").font(.title2.bold())
+                Text(model.isSimulating ? "Holding a simulated location" : "Long-press the map to pick a place")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-
             Spacer()
-
-            // Manual joystick button removed.
-
             Button {
                 model.activeSheet = .settings
             } label: {
@@ -156,11 +127,9 @@ struct IdleSheetView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("WireGuard tunnel", systemImage: "network.badge.shield.half.filled")
                 .font(.headline)
-
             Text("Add the wayfare tunnel to WireGuard once, then turn it on. If WireGuard isn't in the share sheet, save the file and import it in WireGuard with + › Create from file or archive.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-
             WireGuardCardButtons()
         }
         .padding(14)
@@ -175,22 +144,15 @@ struct IdleSheetView: View {
                 Image(systemName: model.connection.summary.symbol)
                     .foregroundStyle(model.connection.summary.color)
                     .font(.title3)
-
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.connection.summary.title)
-                        .font(.headline)
-
-                    Text(model.connection.lastError
-                         ?? "Connecting to this iPhone's developer services…")
+                    Text(model.connection.summary.title).font(.headline)
+                    Text(model.connection.lastError ?? "Connecting to this iPhone's developer services…")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
                 }
-
                 Spacer(minLength: 0)
-
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
             .padding(14)
             .contentShape(.rect(cornerRadius: 20))
@@ -201,15 +163,10 @@ struct IdleSheetView: View {
     }
 
     @ViewBuilder
-    private func section(
-        _ title: String,
-        items: [(String, Coordinate, String, SavedPlace?)]
-    ) -> some View {
+    private func section(_ title: String, items: [(String, Coordinate, String, SavedPlace?)]) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text(title)
-                    .font(.headline)
-
+                Text(title).font(.headline)
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     Button {
                         model.select(item.1, name: item.0)
@@ -219,19 +176,12 @@ struct IdleSheetView: View {
                             Image(systemName: item.2)
                                 .foregroundStyle(.tint)
                                 .frame(width: 28)
-
                             VStack(alignment: .leading) {
-                                Text(item.0)
-                                    .lineLimit(1)
-
-                                Text(formatCoordinate((
-                                    item.1.latitude,
-                                    item.1.longitude
-                                )))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                                Text(item.0).lineLimit(1)
+                                Text(formatCoordinate((item.1.latitude, item.1.longitude)))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
                             }
-
                             Spacer()
                         }
                         .frame(minHeight: 44)
@@ -240,10 +190,7 @@ struct IdleSheetView: View {
                     .buttonStyle(.plain)
                     .contextMenu {
                         if let place = item.3 {
-                            Button("Rename", systemImage: "pencil") {
-                                renaming = place
-                            }
-
+                            Button("Rename", systemImage: "pencil") { renaming = place }
                             Button("Delete", systemImage: "trash", role: .destructive) {
                                 context.delete(place)
                                 try? context.save()
@@ -263,7 +210,6 @@ struct SearchResultsView: View {
 
     var body: some View {
         let search = model.search
-
         List {
             if let parsed = search.parsed {
                 Button {
@@ -272,55 +218,38 @@ struct SearchResultsView: View {
                     Label {
                         VStack(alignment: .leading) {
                             Text(parsed.label ?? "Go to coordinates")
-
-                            Text(formatCoordinate((
-                                parsed.coordinate.latitude,
-                                parsed.coordinate.longitude
-                            )))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            Text(formatCoordinate((parsed.coordinate.latitude, parsed.coordinate.longitude)))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
                         }
                     } icon: {
                         Image(systemName: "scope")
                     }
                 }
             } else if let error = search.errorMessage {
-                MessageView(
-                    systemImage: "wifi.exclamationmark",
-                    title: "Search unavailable",
-                    message: error
-                )
-                .listRowBackground(Color.clear)
+                MessageView(systemImage: "wifi.exclamationmark", title: "Search unavailable", message: error)
+                    .listRowBackground(Color.clear)
             } else if search.isSearching && search.completions.isEmpty {
                 HStack {
                     ProgressView()
-                    Text("Searching…")
-                        .foregroundStyle(.secondary)
+                    Text("Searching…").foregroundStyle(.secondary)
                 }
                 .listRowBackground(Color.clear)
             } else if search.completions.isEmpty {
-                MessageView(
-                    systemImage: "magnifyingglass",
-                    title: "No results",
-                    message: "Try another name, paste coordinates like 37.3349, -122.0090, or paste an Apple Maps or Google Maps link."
-                )
-                .listRowBackground(Color.clear)
+                MessageView(systemImage: "magnifyingglass", title: "No results",
+                            message: "Try another name, paste coordinates like 37.3349, -122.0090, or paste an Apple Maps or Google Maps link.")
+                    .listRowBackground(Color.clear)
             } else {
                 ForEach(search.completions) { item in
                     Button {
                         Task {
-                            if let result = await search.resolve(item) {
-                                pick(result.0, result.1)
-                            }
+                            if let result = await search.resolve(item) { pick(result.0, result.1) }
                         }
                     } label: {
                         VStack(alignment: .leading) {
                             Text(item.title)
-
                             if !item.subtitle.isEmpty {
-                                Text(item.subtitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                Text(item.subtitle).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         .frame(minHeight: 44, alignment: .leading)
@@ -335,14 +264,7 @@ struct SearchResultsView: View {
 
     private func pick(_ c: Coordinate, _ name: String?) {
         model.search.query = ""
-
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
-
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         model.select(c, name: name)
         model.focus(c)
     }
@@ -353,9 +275,7 @@ struct SearchResultsView: View {
 struct PlaceCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
-
     let namespace: Namespace.ID
-
     @State private var copied = false
     @Query private var savedPlaces: [SavedPlace]
     @State private var naming = false
@@ -365,9 +285,7 @@ struct PlaceCard: View {
 
     /// The saved place at this pin, if any (within 15 m).
     private func existing(_ pin: PinSelection) -> SavedPlace? {
-        savedPlaces.first {
-            Geodesy.distance($0.coordinate, pin.coordinate) < 15
-        }
+        savedPlaces.first { Geodesy.distance($0.coordinate, pin.coordinate) < 15 }
     }
 
     var body: some View {
@@ -377,24 +295,15 @@ struct PlaceCard: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
                             if pin.isResolving && pin.name == nil {
-                                Text("Dropped pin")
-                                    .font(.title2.bold())
-                                    .redacted(reason: .placeholder)
+                                Text("Dropped pin").font(.title2.bold()).redacted(reason: .placeholder)
                             } else {
-                                Text(pin.name ?? "Dropped pin")
-                                    .font(.title2.bold())
-                                    .lineLimit(2)
+                                Text(pin.name ?? "Dropped pin").font(.title2.bold()).lineLimit(2)
                             }
-
                             if let address = pin.address {
-                                Text(address)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                Text(address).font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
-
                         Spacer()
-
                         Button {
                             model.selectedPin = nil
                             model.sheetDetent = .height(120)
@@ -408,24 +317,14 @@ struct PlaceCard: View {
                     }
 
                     Button {
-                        UIPasteboard.general.string = formatCoordinate((
-                            pin.coordinate.latitude,
-                            pin.coordinate.longitude
-                        ))
+                        UIPasteboard.general.string = formatCoordinate((pin.coordinate.latitude, pin.coordinate.longitude))
                         copied = true
                     } label: {
-                        Label(
-                            copied
-                                ? "Copied"
-                                : formatCoordinate((
-                                    pin.coordinate.latitude,
-                                    pin.coordinate.longitude
-                                )),
-                            systemImage: copied ? "checkmark" : "doc.on.doc"
-                        )
-                        .font(.callout.monospacedDigit())
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(minHeight: 44)
+                        Label(copied ? "Copied" : formatCoordinate((pin.coordinate.latitude, pin.coordinate.longitude)),
+                              systemImage: copied ? "checkmark" : "doc.on.doc")
+                            .font(.callout.monospacedDigit())
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
@@ -434,10 +333,7 @@ struct PlaceCard: View {
 
                     HStack(spacing: 10) {
                         Button {
-                            model.teleport(
-                                to: pin.coordinate,
-                                name: pin.name ?? "Dropped pin"
-                            )
+                            model.teleport(to: pin.coordinate, name: pin.name ?? "Dropped pin")
                             model.selectedPin = nil
                         } label: {
                             Label("Teleport", systemImage: "location.fill")
@@ -449,25 +345,16 @@ struct PlaceCard: View {
                         .accessibilityHint("Sets this iPhone's location here")
 
                         Button {
-                            model.beginPlanning(
-                                to: RouteStop(
-                                    name: pin.name ?? "Dropped pin",
-                                    coordinate: pin.coordinate
-                                )
-                            )
+                            model.beginPlanning(to: RouteStop(name: pin.name ?? "Dropped pin", coordinate: pin.coordinate))
                         } label: {
-                            Label(
-                                "Start trip",
-                                systemImage: "point.topleft.down.to.point.bottomright.curvepath"
-                            )
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                            Label("Start trip", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.glass)
                     }
 
                     let saved = existing(pin)
-
                     Button {
                         if let saved {
                             renaming = saved
@@ -476,41 +363,25 @@ struct PlaceCard: View {
                             naming = true
                         }
                     } label: {
-                        Label(
-                            saved.map { "Saved as \($0.name)" } ?? "Save place",
-                            systemImage: saved == nil ? "star" : "star.fill"
-                        )
-                        .lineLimit(1)
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        Label(saved.map { "Saved as \($0.name)" } ?? "Save place", systemImage: saved == nil ? "star" : "star.fill")
+                            .lineLimit(1)
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.glass)
                     .tint(saved == nil ? nil : .yellow)
-                    .accessibilityHint(
-                        saved == nil
-                            ? "Saves this place with a name you choose"
-                            : "Already saved. Tap to rename."
-                    )
+                    .accessibilityHint(saved == nil ? "Saves this place with a name you choose" : "Already saved. Tap to rename.")
                     .placeRenamer($renaming)
                 }
                 .padding(20)
             }
-            .namePrompt(
-                "Save place",
-                message: "Choose a name for this place.",
-                isPresented: $naming,
-                name: $draftName
-            ) { name in
-                context.insert(
-                    SavedPlace(name: name, coordinate: pin.coordinate)
-                )
+            .namePrompt("Save place", message: "Choose a name for this place.", isPresented: $naming, name: $draftName) { name in
+                context.insert(SavedPlace(name: name, coordinate: pin.coordinate))
                 try? context.save()
                 savedCount += 1
             }
             .sensoryFeedback(.success, trigger: savedCount)
-            .onChange(of: pin.id) {
-                copied = false
-            }
+            .onChange(of: pin.id) { copied = false }
         }
     }
 }

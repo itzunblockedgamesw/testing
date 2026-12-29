@@ -5,6 +5,7 @@ import WayfareCore
 struct MainMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var life360 = Life360Watchdog.shared
 
     var body: some View {
         @Bindable var model = model
@@ -53,6 +54,13 @@ struct MainMapView: View {
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.35), value: model.isSimulating)
+        .task {
+            // Keep read-only Life360 polling alive while the map is visible.
+            // A member must be selected in Settings > Life360 Backend.
+            if KeychainTokenStore.load() != nil && !life360.isRunning {
+                life360.start()
+            }
+        }
         .sheet(isPresented: .constant(true)) {
             BottomSheet()
                 .environment(model)
@@ -123,10 +131,25 @@ struct MainMapView: View {
         }
 
         if let pos = model.simulatedPosition {
-            Annotation("Simulated location", coordinate: pos.cl, anchor: .center) {
+            Annotation("Wayfare simulated location", coordinate: pos.cl, anchor: .center) {
                 SimulatedPositionView(heading: model.runner.isRunning ? model.runner.state?.heading : nil)
             }
             .annotationTitles(.hidden)
+        }
+
+        // Life360's reported location is shown separately in green.
+        // It is display-only and is never sent to the device or to Life360.
+        if let member = life360.selectedMember,
+           let latitude = member.lat,
+           let longitude = member.lon,
+           (-90.0...90.0).contains(latitude),
+           (-180.0...180.0).contains(longitude) {
+            Marker(
+                "Life360 — \(member.displayName.isEmpty ? "Selected member" : member.displayName)",
+                systemImage: "location.fill",
+                coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            )
+            .tint(.green)
         }
     }
 }

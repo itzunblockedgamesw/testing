@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import Network
 import UIKit
 import WayfareCore
 
@@ -87,8 +86,6 @@ final class ConnectionManager {
     @ObservationIgnored let keeper = BackgroundKeeper()
     @ObservationIgnored private var keepAliveTask: Task<Void, Never>?
     @ObservationIgnored private var reconnectTask: Task<Void, Never>?
-    @ObservationIgnored private var pathMonitor: NWPathMonitor?
-    @ObservationIgnored private let pathQueue = DispatchQueue(label: "dev.nethrice.wayfare.path-monitor")
     @ObservationIgnored private var lastSend = Date.distantPast
     @ObservationIgnored private var sending = false
     @ObservationIgnored private var pendingCoordinate: Coordinate?
@@ -126,7 +123,6 @@ final class ConnectionManager {
 
     /// Called at launch: start em_proxy, then try to connect if a pairing file exists.
     func bootstrap() async {
-        startNetworkMonitoring()
         set(.proxy, .working("Starting on 127.0.0.1:51820"))
         do {
             try await backend.startProxy()
@@ -372,22 +368,6 @@ final class ConnectionManager {
                 }
             }
         }
-    }
-
-    /// Watches Wi-Fi/cellular transitions and proactively retries a broken local tunnel.
-    /// This does not bypass iOS VPN or background-execution restrictions.
-    private func startNetworkMonitoring() {
-        guard pathMonitor == nil else { return }
-        let monitor = NWPathMonitor()
-        pathMonitor = monitor
-        monitor.pathUpdateHandler = { [weak self] path in
-            guard path.status == .satisfied else { return }
-            Task { @MainActor in
-                guard let self, self.isSimulating, !self.isReady else { return }
-                self.scheduleReconnect()
-            }
-        }
-        monitor.start(queue: pathQueue)
     }
 
     /// Exponential backoff 0.5 s → 15 s; resends the last coordinate when back.

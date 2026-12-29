@@ -22,8 +22,6 @@ public struct TripPlan: Sendable {
     public var style: SpeedStyle
     public var naturalStops: Bool
     public var loop: Bool
-    /// Maximum number of route laps when looping; nil repeats indefinitely.
-    public var maxLaps: Int?
     /// Target total duration in seconds, used by `.matchETA`.
     public var targetDuration: Double?
 
@@ -34,7 +32,6 @@ public struct TripPlan: Sendable {
         style: SpeedStyle = .natural,
         naturalStops: Bool = true,
         loop: Bool = false,
-        maxLaps: Int? = nil,
         targetDuration: Double? = nil
     ) {
         self.coordinates = coordinates
@@ -43,7 +40,6 @@ public struct TripPlan: Sendable {
         self.style = style
         self.naturalStops = naturalStops
         self.loop = loop
-        self.maxLaps = maxLaps.map { max(1, $0) }
         self.targetDuration = targetDuration
     }
 }
@@ -294,11 +290,6 @@ public struct MotionSimulator: Sendable {
             return
         }
         lap += 1
-        if let maxLaps = plan.maxLaps, lap >= maxLaps {
-            isFinished = true
-            offsetEast = 0; offsetNorth = 0
-            return
-        }
         if !isClosedRoute {
             // Open route: travel back along the same path (there and back again).
             points = RouteDensifier.densify(points.reversed().map(\.coordinate))
