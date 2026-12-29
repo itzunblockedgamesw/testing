@@ -1,5 +1,29 @@
 
 import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class Life360DiagnosticsStore {
+    static let shared = Life360DiagnosticsStore()
+
+    var messages: [String] = []
+    var lastUpdated: Date?
+
+    func clear() {
+        messages = []
+        lastUpdated = nil
+    }
+
+    func add(_ message: String) {
+        messages.append(message)
+        lastUpdated = Date()
+
+        if messages.count > 100 {
+            messages.removeFirst(messages.count - 100)
+        }
+    }
+}
 
 struct Life360Client {
     static let baseURL = URL(
@@ -53,7 +77,14 @@ struct Life360Client {
             .circles
     }
 
+    @MainActor
     func members(circleID: String) async throws -> [Life360Member] {
+        let diagnostics = Life360DiagnosticsStore.shared
+
+        diagnostics.clear()
+        diagnostics.add("Starting Life360 member request...")
+        diagnostics.add("Request completed. Checking response...")
+
         let path = "/v4/circles/\(circleID)/members"
 
         let (data, response) = try await session.data(
@@ -62,57 +93,82 @@ struct Life360Client {
 
         try Self.check(response, data: data)
 
-        // Diagnostic logging: print field names only.
-        // Never print tokens, names, IDs, or location values.
-        if let root = try JSONSerialization.jsonObject(
+        diagnostics.add("HTTP response successful.")
+        diagnostics.add("Response size: \(data.count) bytes.")
+
+        guard let root = try JSONSerialization.jsonObject(
             with: data
-        ) as? [String: Any] {
-
-            if let memberList = root["members"] as? [[String: Any]] {
-                print("Life360: Members returned: \(memberList.count)")
-
-                for (index, member) in memberList.enumerated() {
-                    print(
-                        "Life360: Member \(index) fields: " +
-                        member.keys.sorted().joined(separator: ", ")
-                    )
-
-                    if let location = member["location"] as? [String: Any] {
-                        print(
-                            "Life360: Location fields: " +
-                            location.keys.sorted().joined(separator: ", ")
-                        )
-                    } else {
-                        print(
-                            "Life360: Location object missing or not a dictionary"
-                        )
-                    }
-
-                    if let movement = member["movement"] as? [String: Any] {
-                        print(
-                            "Life360: Movement fields: " +
-                            movement.keys.sorted().joined(separator: ", ")
-                        )
-                    } else {
-                        print(
-                            "Life360: Movement object missing or not a dictionary"
-                        )
-                    }
-                }
-            } else {
-                print(
-                    "Life360: Response does not contain a members array."
-                )
-            }
-        } else {
-            print(
-                "Life360: Response is not a JSON dictionary."
-            )
+        ) as? [String: Any] else {
+            diagnostics.add("ERROR: Response is not a JSON dictionary.")
+            throw Life360Error.invalidJSON
         }
 
-        return try JSONDecoder()
-            .decode(Life360MembersResponse.self, from: data)
-            .members
+        diagnostics.add(
+            "Top-level fields: " +
+            root.keys.sorted().joined(separator: ", ")
+        )
+
+        guard let memberList = root["members"] as? [[String: Any]] else {
+            diagnostics.add(
+                "ERROR: No members array found in the response."
+            )
+
+            throw Life360Error.invalidJSON
+        }
+
+        diagnostics.add(
+            "Members returned: \(memberList.count)"
+        )
+
+        for (index, member) in memberList.enumerated() {
+            diagnostics.add("--- Member \(index + 1) ---")
+
+            diagnostics.add(
+                "Member fields: " +
+                member.keys.sorted().joined(separator: ", ")
+            )
+
+            if let location = member["location"] as? [String: Any] {
+                diagnostics.add("Location object: PRESENT")
+
+                diagnostics.add(
+                    "Location fields: " +
+                    location.keys.sorted().joined(separator: ", ")
+                )
+            } else {
+                diagnostics.add("Location object: MISSING")
+            }
+
+            if let movement = member["movement"] as? [String: Any] {
+                diagnostics.add("Movement object: PRESENT")
+
+                diagnostics.add(
+                    "Movement fields: " +
+                    movement.keys.sorted().joined(separator: ", ")
+                )
+            } else {
+                diagnostics.add("Movement object: MISSING")
+            }
+        }
+
+        do {
+            let decoded = try JSONDecoder().decode(
+                Life360MembersResponse.self,
+                from: data
+            )
+
+            diagnostics.add(
+                "Successfully decoded \(decoded.members.count) members."
+            )
+
+            return decoded.members
+        } catch {
+            diagnostics.add(
+                "DECODING ERROR: \(error.localizedDescription)"
+            )
+
+            throw error
+        }
     }
 
     private static func check(
@@ -134,7 +190,6 @@ struct Life360Client {
         }
 
         guard (200..<300).contains(http.statusCode) else {
-            // Avoid exposing authentication or personal data in errors.
             throw Life360Error.http(
                 status: http.statusCode,
                 body: "Life360 request failed."
@@ -145,6 +200,7 @@ struct Life360Client {
 
 enum Life360Error: Error, LocalizedError {
     case badResponse
+    case invalidJSON
     case http(status: Int, body: String)
     case rateLimited(retryAfter: Int)
 
@@ -152,6 +208,9 @@ enum Life360Error: Error, LocalizedError {
         switch self {
         case .badResponse:
             return "Bad HTTP response."
+
+        case .invalidJSON:
+            return "Life360 returned an unexpected JSON response."
 
         case .http(let status, _):
             return "Life360 HTTP error: \(status)."
