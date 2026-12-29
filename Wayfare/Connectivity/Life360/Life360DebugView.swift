@@ -3,17 +3,22 @@ import SwiftUI
 
 struct Life360DebugView: View {
     @State private var watchdog = Life360Watchdog.shared
+    @State private var diagnostics = Life360DiagnosticsStore.shared
     @State private var tokenInput = ""
     @State private var authMessage: String?
 
     var body: some View {
         @Bindable var wd = watchdog
+        @Bindable var diag = diagnostics
 
         Form {
             Section("Account") {
-                SecureField("Life360 authentication token", text: $tokenInput)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                SecureField(
+                    "Life360 authentication token",
+                    text: $tokenInput
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
 
                 Button("Save token") {
                     let token = tokenInput.trimmingCharacters(
@@ -28,13 +33,15 @@ struct Life360DebugView: View {
                     do {
                         try KeychainTokenStore.save(token)
                         tokenInput = token
-                        authMessage = "Token saved securely on this device."
+                        authMessage = "Token saved securely."
                     } catch {
-                        authMessage = "Could not save token: \(error.localizedDescription)"
+                        authMessage = error.localizedDescription
                     }
                 }
                 .disabled(
-                    tokenInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    tokenInput.trimmingCharacters(
+                        in: .whitespacesAndNewlines
+                    ).isEmpty
                 )
 
                 Button("Clear saved token", role: .destructive) {
@@ -49,12 +56,6 @@ struct Life360DebugView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-
-                Text(
-                    "The token is stored in iOS Keychain. Only enter a token for an account you own or are authorized to access."
-                )
-                .font(.footnote)
-                .foregroundStyle(.secondary)
             }
 
             Section("Account data") {
@@ -75,8 +76,7 @@ struct Life360DebugView: View {
                         Text("Choose a circle").tag("")
 
                         ForEach(wd.circles) { circle in
-                            Text(circle.name)
-                                .tag(circle.id)
+                            Text(circle.name).tag(circle.id)
                         }
                     }
                     .onChange(of: wd.circleID) {
@@ -107,9 +107,6 @@ struct Life360DebugView: View {
                             .tag(member.id)
                         }
                     }
-                } else if !wd.circles.isEmpty {
-                    Text("No members loaded for this circle yet.")
-                        .foregroundStyle(.secondary)
                 }
 
                 Button("Poll now") {
@@ -210,16 +207,62 @@ struct Life360DebugView: View {
                         value: member.location?.timestamp ?? "—"
                     )
                 } else {
+                    Text("Choose a member to inspect.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Diagnostics") {
+                HStack {
+                    Text("Diagnostic messages")
+                    Spacer()
+
+                    Button("Clear") {
+                        diag.clear()
+                    }
+                    .font(.footnote)
+                }
+
+                if let updated = diag.lastUpdated {
                     Text(
-                        "Choose a member above to view the data Life360 returned for that member."
+                        "Updated: \(updated.formatted(date: .omitted, time: .standard))"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+
+                if diag.messages.isEmpty {
+                    Text(
+                        "No diagnostics yet. Select a member and press Poll now."
                     )
                     .foregroundStyle(.secondary)
+                    .font(.footnote)
+                } else {
+                    ForEach(
+                        Array(diag.messages.enumerated()),
+                        id: \.offset
+                    ) { _, message in
+                        Text(message)
+                            .font(.system(
+                                .footnote,
+                                design: .monospaced
+                            ))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    Button("Copy diagnostics") {
+                        #if canImport(UIKit)
+                        UIPasteboard.general.string =
+                            diag.messages.joined(separator: "\n")
+                        #endif
+                    }
                 }
             }
 
             Section {
                 Text(
-                    "This screen is an experimental, read-only diagnostic. It uses an unofficial Life360 endpoint and may stop working if Life360 changes its API or authentication. After you select a member, the map can display Life360's reported location as a green marker. Wayfare's device or simulated location remains blue. Polling is active while the app is in use; iOS does not guarantee continuous background polling."
+                    "This is an experimental, read-only Life360 diagnostic. It displays response field names, not private location values. Life360's unofficial endpoint may change or stop working."
                 )
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -246,6 +289,7 @@ private struct Row: View {
             Text(value)
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
+                .textSelection(.enabled)
         }
     }
 }
