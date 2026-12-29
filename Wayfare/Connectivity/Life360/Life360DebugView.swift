@@ -113,7 +113,10 @@ struct Life360DebugView: View {
 
             Section("Selected member") {
                 if let member = wd.selectedMember {
-                    Row("Name", member.displayName.isEmpty ? member.id : member.displayName)
+                    Row(
+    label: "Name",
+    value: member.displayName.isEmpty ? member.id : member.displayName
+)
                     Row("Member ID", member.id)
                     Row("Latitude", member.lat.map { String(format: "%.6f", $0) } ?? "—")
                     Row("Longitude", member.lon.map { String(format: "%.6f", $0) } ?? "—")
