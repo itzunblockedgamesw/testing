@@ -1,3 +1,4 @@
+
 import Foundation
 import Observation
 
@@ -43,9 +44,11 @@ struct Life360Client {
     private func makeRequest(
         path: String
     ) -> URLRequest {
-        var request = URLRequest(
-            url: Self.baseURL.appendingPathComponent(path)
-        )
+        let url = URL(
+            string: Self.baseURL.absoluteString + "/" + path
+        )!
+
+        var request = URLRequest(url: url)
 
         request.httpMethod = "GET"
 
