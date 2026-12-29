@@ -1,3 +1,4 @@
+
 import SwiftUI
 
 struct Life360DebugView: View {
@@ -236,14 +237,13 @@ struct Life360DebugView: View {
                 }
 
                 if let updated = diag.lastUpdated {
-                    Text(
-                        "Updated: \(updated.formatted(
+                    LabeledContent(
+                        "Updated",
+                        value: updated.formatted(
                             date: .omitted,
                             time: .standard
-                        ))"
+                        )
                     )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 }
 
                 if diag.messages.isEmpty {
