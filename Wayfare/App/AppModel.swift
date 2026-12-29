@@ -1,4 +1,5 @@
-﻿@preconcurrency import CoreLocation
+
+@preconcurrency import CoreLocation
 import Foundation
 @preconcurrency import MapKit
 import Observation
@@ -60,17 +61,22 @@ final class AppModel {
         let settings = AppSettings()
         self.settings = settings
         connection = ConnectionManager(backend: BackendFactory.make(demo: demo), demo: demo)
-        connection.settings = { [unowned settings] in (settings.extraKeepAlive, settings.showLocationIndicator, settings.portOverride) }
+        connection.settings = { [unowned settings] in
+            (settings.extraKeepAlive, settings.showLocationIndicator, settings.portOverride)
+        }
+
         autoMove.onPosition = { [weak self] c in
             guard let self else { return }
             self.simulatedPosition = c
             Task { await self.connection.send(c) }
         }
+
         runner.onPosition = { [weak self] c in
             guard let self else { return }
             self.simulatedPosition = c
             Task { await self.connection.send(c) }
         }
+
         runner.onFinish = { [weak self] c in
             self?.saveTripHistoryIfPossible()
             self?.holdPosition(at: c)
@@ -95,6 +101,7 @@ final class AppModel {
         let pinID = pin.id
         selectedPin = pin
         sheetDetent = .medium
+
         Task {
             let place = await Geocoding.describe(coordinate)
             guard var current = selectedPin, current.id == pinID else { return }
@@ -107,7 +114,12 @@ final class AppModel {
 
     func focus(_ coordinate: Coordinate, span: Double = 0.01) {
         withAnimation(.smooth) {
-            cameraPosition = .region(MKCoordinateRegion(center: coordinate.cl, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)))
+            cameraPosition = .region(
+                MKCoordinateRegion(
+                    center: coordinate.cl,
+                    span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)
+                )
+            )
         }
     }
 
@@ -120,8 +132,15 @@ final class AppModel {
         isPlanning = false
         teleportCount += 1
         simulatedPosition = coordinate
-        if let modelContext { RecentLocation.record(name: name, coordinate: coordinate, in: modelContext) }
-        Log.location.info(String(format: "Teleport to %.5f, %.5f", coordinate.latitude, coordinate.longitude))
+
+        if let modelContext {
+            RecentLocation.record(name: name, coordinate: coordinate, in: modelContext)
+        }
+
+        Log.location.info(
+            String(format: "Teleport to %.5f, %.5f", coordinate.latitude, coordinate.longitude)
+        )
+
         beginAutoMove(at: coordinate)
         sheetDetent = .height(120)
     }
@@ -131,12 +150,21 @@ final class AppModel {
         driftTask?.cancel()
         simulatedPosition = coordinate
         Task { await connection.send(coordinate) }
+
         guard settings.idleDrift else { return }
-        driftState = IdleDrift(anchor: coordinate, seed: UInt64.random(in: 1...UInt64.max))
+
+        driftState = IdleDrift(
+            anchor: coordinate,
+            seed: UInt64.random(in: 1...UInt64.max)
+        )
+
         driftTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                guard let self, !Task.isCancelled, var drift = self.driftState else { return }
+                guard let self, !Task.isCancelled, var drift = self.driftState else {
+                    return
+                }
+
                 let p = drift.step(dt: 1)
                 self.driftState = drift
                 self.simulatedPosition = p
@@ -165,32 +193,53 @@ final class AppModel {
         selectedPin = nil
         isPlanning = true
         sheetDetent = .medium
+
         Task {
             try? await Task.sleep(for: .milliseconds(500))
-            if isPlanning, planner.start == nil { askStart = true }
+            if isPlanning, planner.start == nil {
+                askStart = true
+            }
         }
     }
 
     /// Starts the trip from the spot you're currently spoofing.
     func useSpoofedStart() {
         guard let position = simulatedPosition else { return }
-        setStart(RouteStop(name: "Current spoofed location", coordinate: position))
+        setStart(
+            RouteStop(
+                name: "Current spoofed location",
+                coordinate: position
+            )
+        )
     }
 
     /// iOS only reports your real location once spoofing is stopped.
     func useRealStart() {
-        if isSimulating { stopEverything() }
+        if isSimulating {
+            stopEverything()
+        }
+
         Task {
             do {
                 for try await update in CLLocationUpdate.liveUpdates() {
                     guard isPlanning, planner.start == nil else { return }
+
                     if update.authorizationDenied {
                         alertMessage = "Allow location for wayfare in Settings, or place a pin."
                         return
                     }
+
                     guard let here = update.location,
-                          here.sourceInformation?.isSimulatedBySoftware != true else { continue }
-                    setStart(RouteStop(name: "My location", coordinate: Coordinate(here.coordinate)))
+                          here.sourceInformation?.isSimulatedBySoftware != true else {
+                        continue
+                    }
+
+                    setStart(
+                        RouteStop(
+                            name: "My location",
+                            coordinate: Coordinate(here.coordinate)
+                        )
+                    )
                     focus(Coordinate(here.coordinate))
                     return
                 }
@@ -203,13 +252,24 @@ final class AppModel {
     private func setStart(_ stop: RouteStop) {
         planner.start = stop
         planner.invalidate()
-        if planner.canRoute { Task { await planner.calculate() } }
+        if planner.canRoute {
+            Task { await planner.calculate() }
+        }
     }
 
     /// A long-press while planning fills the start, then the destination, then adds waypoints.
     func addPlanningPoint(_ coordinate: Coordinate) {
         pinDropCount += 1
-        let stop = RouteStop(name: String(format: "%.4f, %.4f", coordinate.latitude, coordinate.longitude), coordinate: coordinate)
+
+        let stop = RouteStop(
+            name: String(
+                format: "%.4f, %.4f",
+                coordinate.latitude,
+                coordinate.longitude
+            ),
+            coordinate: coordinate
+        )
+
         if planner.start == nil {
             planner.start = stop
         } else if planner.destination == nil {
@@ -217,65 +277,112 @@ final class AppModel {
         } else {
             planner.addWaypoint(stop)
         }
+
         planner.invalidate()
-        if planner.canRoute { Task { await planner.calculate() } }
+
+        if planner.canRoute {
+            Task { await planner.calculate() }
+        }
     }
 
     func startTrip() {
         guard let option = planner.selectedOption else { return }
+
         autoMove.stop()
         driftTask?.cancel()
         driftTask = nil
         tripStartCount += 1
         isPlanning = false
+
         let title = planner.destination?.name ?? "Trip"
+
         if let dest = planner.destination, let modelContext {
-            RecentLocation.record(name: dest.name, coordinate: dest.coordinate, in: modelContext)
+            RecentLocation.record(
+                name: dest.name,
+                coordinate: dest.coordinate,
+                in: modelContext
+            )
         }
-        runner.start(option: option, mode: planner.mode, speedKmh: planner.speedKmh, style: settings.speedStyle,
-                     naturalStops: settings.naturalStops, loop: planner.loop, repeatCount: planner.repeatCount, idleDrift: settings.idleDrift, title: title)
+
+        runner.start(
+            option: option,
+            mode: planner.mode,
+            speedKmh: planner.speedKmh,
+            style: settings.speedStyle,
+            naturalStops: settings.naturalStops,
+            loop: planner.loop,
+            repeatCount: planner.repeatCount,
+            idleDrift: settings.idleDrift,
+            title: title
+        )
+
         sheetDetent = .height(220)
-        if let first = option.coordinates.first { focus(first, span: 0.02) }
+
+        if let first = option.coordinates.first {
+            focus(first, span: 0.02)
+        }
     }
 
     func endTrip() {
         let last = runner.state?.position ?? simulatedPosition
         saveTripHistoryIfPossible()
         runner.stop()
-        if let last { holdPosition(at: last) }
+
+        if let last {
+            holdPosition(at: last)
+        }
+
         sheetDetent = .height(120)
     }
 
     // MARK: Manual movement
 
     func beginAutoMove(at coordinate: Coordinate? = nil) {
-    guard let pos = coordinate ?? simulatedPosition, pos.isValid else { return }
-    runner.stop()
-    autoMove.start(at: pos)
-    Task { await connection.send(pos) }
-}
+        guard let start = coordinate ?? simulatedPosition, start.isValid else {
+            return
+        }
+
         saveTripHistoryIfPossible()
         runner.stop()
         driftTask?.cancel()
         driftTask = nil
+
         autoMove.start(at: start)
         Task { await connection.send(start) }
     }
 
     func stopAutoMove() {
-    let last = autoMove.position ?? simulatedPosition
-    autoMove.stop()
-    if let last { holdPosition(at: last) }
-}
+        let last = autoMove.position ?? simulatedPosition
+        autoMove.stop()
+
+        if let last {
+            holdPosition(at: last)
+        }
+    }
 
     private func saveTripHistoryIfPossible() {
-        guard let context = modelContext, let state = runner.state, savedTripID != runner.tripID else { return }
+        guard let context = modelContext,
+              let state = runner.state,
+              savedTripID != runner.tripID else {
+            return
+        }
+
         let points = runner.route
         guard points.count >= 2 else { return }
-        let totalDistance = state.traveledDistance + Double(state.lap) * state.totalDistance
-        context.insert(TripHistory(name: runner.title.isEmpty ? "Trip" : runner.title,
-                                   mode: runner.mode, distance: totalDistance,
-                                   duration: state.elapsed, coordinates: points))
+
+        let totalDistance = state.traveledDistance
+            + Double(state.lap) * state.totalDistance
+
+        context.insert(
+            TripHistory(
+                name: runner.title.isEmpty ? "Trip" : runner.title,
+                mode: runner.mode,
+                distance: totalDistance,
+                duration: state.elapsed,
+                coordinates: points
+            )
+        )
+
         do {
             try context.save()
             savedTripID = runner.tripID
@@ -295,20 +402,25 @@ final class AppModel {
             }
             return
         }
+
         guard url.scheme?.lowercased() == "wayfare" else { return }
+
         let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let host = url.host?.lowercased() ?? ""
+
         if host == "pairingfile" {
             guard let value = comps?.queryItems?.first(where: { $0.name == "data" })?.value else {
                 alertMessage = PairingError.notBase64.localizedDescription
                 return
             }
+
             do {
                 pendingPairingData = try PairingStore.decodeLinkPayload(value)
             } catch {
                 alertMessage = error.localizedDescription
             }
-        } else if host == "teleport", let q = comps?.queryItems?.first(where: { $0.name == "q" || $0.name == "ll" })?.value,
+        } else if host == "teleport",
+                  let q = comps?.queryItems?.first(where: { $0.name == "q" || $0.name == "ll" })?.value,
                   let parsed = CoordinateParser.parse(q) {
             select(parsed.coordinate, name: parsed.label)
             focus(parsed.coordinate)
@@ -318,6 +430,7 @@ final class AppModel {
     func confirmPendingPairing() {
         guard let data = pendingPairingData else { return }
         pendingPairingData = nil
+
         do {
             try connection.importPairing(data: data)
         } catch {
@@ -332,24 +445,61 @@ final class AppModel {
         let park = Coordinate(latitude: 37.3349, longitude: -122.0090)
         focus(park, span: 0.012)
         teleport(to: park, name: "Apple Park")
+
         Task {
             try? await Task.sleep(for: .seconds(6))
+
             var pts: [Coordinate] = [park]
             var c = park
-            for (b, d) in [(0.0, 250.0), (90, 300), (135, 120), (180, 200), (270, 250)] {
+
+            for (b, d) in [
+                (0.0, 250.0),
+                (90, 300),
+                (135, 120),
+                (180, 200),
+                (270, 250)
+            ] {
                 c = Geodesy.destination(from: c, bearing: b, distance: d)
                 pts.append(c)
             }
-            let option = RouteOption(title: "Demo loop", coordinates: pts,
-                                     instructions: [TripInstruction(distance: 250, text: "Turn right onto Pruneridge Ave", symbolName: "arrow.turn.up.right"),
-                                                    TripInstruction(distance: 550, text: "Keep right", symbolName: "arrow.up.right")],
-                                     distance: Geodesy.length(of: pts), appleETA: nil, isStraightLine: false)
+
+            let option = RouteOption(
+                title: "Demo loop",
+                coordinates: pts,
+                instructions: [
+                    TripInstruction(
+                        distance: 250,
+                        text: "Turn right onto Pruneridge Ave",
+                        symbolName: "arrow.turn.up.right"
+                    ),
+                    TripInstruction(
+                        distance: 550,
+                        text: "Keep right",
+                        symbolName: "arrow.up.right"
+                    )
+                ],
+                distance: Geodesy.length(of: pts),
+                appleETA: nil,
+                isStraightLine: false
+            )
+
             planner.reset()
             planner.mode = .drive
             planner.speedKmh = 45
             planner.start = RouteStop(name: "Apple Park", coordinate: park)
             planner.destination = RouteStop(name: "Demo destination", coordinate: c)
-            runner.start(option: option, mode: .drive, speedKmh: 45, style: .natural, naturalStops: false, loop: true, idleDrift: true, title: "Demo drive")
+
+            runner.start(
+                option: option,
+                mode: .drive,
+                speedKmh: 45,
+                style: .natural,
+                naturalStops: false,
+                loop: true,
+                idleDrift: true,
+                title: "Demo drive"
+            )
+
             tripStartCount += 1
             sheetDetent = .height(220)
         }
@@ -358,18 +508,51 @@ final class AppModel {
 
 /// Reverse geocoding into a short name and address line.
 enum Geocoding {
-    struct Place: Sendable { var name: String; var address: String? }
+    struct Place: Sendable {
+        var name: String
+        var address: String?
+    }
 
     static func describe(_ coordinate: Coordinate) async -> Place {
-        let fallback = Place(name: String(format: "%.5f, %.5f", coordinate.latitude, coordinate.longitude), address: nil)
+        let fallback = Place(
+            name: String(
+                format: "%.5f, %.5f",
+                coordinate.latitude,
+                coordinate.longitude
+            ),
+            address: nil
+        )
+
         let geocoder = CLGeocoder()
-        guard let placemarks = try? await geocoder.reverseGeocodeLocation(CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)),
-              let p = placemarks.first else { return fallback }
-        let name = p.areasOfInterest?.first ?? p.name ?? p.thoroughfare ?? fallback.name
-        let address = [p.subThoroughfare.map { "\($0) \(p.thoroughfare ?? "")" } ?? p.thoroughfare, p.locality, p.administrativeArea, p.country]
-            .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-            .joined(separator: ", ")
-        return Place(name: name, address: address.isEmpty ? nil : address)
+
+        guard let placemarks = try? await geocoder.reverseGeocodeLocation(
+            CLLocation(
+                latitude: coordinate.latitude,
+                longitude: coordinate.longitude
+            )
+        ),
+        let p = placemarks.first else {
+            return fallback
+        }
+
+        let name = p.areasOfInterest?.first
+            ?? p.name
+            ?? p.thoroughfare
+            ?? fallback.name
+
+        let address = [
+            p.subThoroughfare.map { "\($0) \(p.thoroughfare ?? "")" } ?? p.thoroughfare,
+            p.locality,
+            p.administrativeArea,
+            p.country
+        ]
+        .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty }
+        .joined(separator: ", ")
+
+        return Place(
+            name: name,
+            address: address.isEmpty ? nil : address
+        )
     }
 }
