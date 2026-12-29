@@ -355,18 +355,44 @@ final class ConnectionManager {
         keeper.start(extraAudio: s.extraAudio, showIndicator: s.showIndicator)
     }
 
-    /// Resends the last coordinate every 4 s while nothing else was sent, keeping the DVT
-    /// channel and tunnel warm (the simulation ends if the connection drops).
+    /// Every 4 s: restarts a stuck or ignored simulation, otherwise keeps the channel warm.
     private func startKeepAlive() {
         keepAliveTask?.cancel()
         keepAliveTask = Task { [weak self] in
+            var stuckTicks = 0
+            var seenSend = Date.distantPast
+            var lastRestart = Date.distantPast
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(4))
                 guard let self, !Task.isCancelled else { return }
-                if self.isSimulating, self.isReady, let c = self.lastCoordinate, Date().timeIntervalSince(self.lastSend) >= 3.5 {
-                    await self.send(c)
+                guard self.isSimulating, self.isReady, let c = self.lastCoordinate else {
+                    stuckTicks = 0
+                    continue
+                }
+                stuckTicks = self.sending && self.lastSend == seenSend ? stuckTicks + 1 : 0
+                seenSend = self.lastSend
+                let ignored = SpoofMonitor.shared.mismatch && -lastRestart.timeIntervalSinceNow >= 60
+
+                if stuckTicks >= 4 || ignored {
+                    stuckTicks = 0
+                    lastRestart = Date()
+                    self.restartConnection()
+                } else if Date().timeIntervalSince(self.lastSend) >= 3.5 {
+                    // Its own task, so a send that hangs can't freeze this check.
+                    Task { await self.send(c) }
                 }
             }
+        }
+    }
+
+    private func restartConnection() {
+        Log.app.notice("Restarting a stuck connection")
+        isReady = false
+        set(.location, .failed("Restarting the connection"))
+        if !isDemo { SpoofMonitor.shared.failed() }
+        Task {
+            await backend.disconnect()
+            if isSimulating { scheduleReconnect() }
         }
     }
 
