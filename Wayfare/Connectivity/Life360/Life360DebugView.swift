@@ -1,9 +1,9 @@
-
 import SwiftUI
 
 struct Life360DebugView: View {
     @State private var watchdog = Life360Watchdog.shared
     @State private var diagnostics = Life360DiagnosticsStore.shared
+
     @State private var tokenInput = ""
     @State private var authMessage: String?
 
@@ -12,7 +12,7 @@ struct Life360DebugView: View {
         @Bindable var diag = diagnostics
 
         Form {
-            Section("Account") {
+            Section("Life360 account") {
                 SecureField(
                     "Life360 authentication token",
                     text: $tokenInput
@@ -44,7 +44,10 @@ struct Life360DebugView: View {
                     ).isEmpty
                 )
 
-                Button("Clear saved token", role: .destructive) {
+                Button(
+                    "Clear saved token",
+                    role: .destructive
+                ) {
                     KeychainTokenStore.delete()
                     tokenInput = ""
                     authMessage = "Saved token cleared."
@@ -58,7 +61,7 @@ struct Life360DebugView: View {
                 }
             }
 
-            Section("Account data") {
+            Section("Circle and members") {
                 Button("Load / refresh circles") {
                     Task {
                         await wd.pollOnce()
@@ -76,7 +79,8 @@ struct Life360DebugView: View {
                         Text("Choose a circle").tag("")
 
                         ForEach(wd.circles) { circle in
-                            Text(circle.name).tag(circle.id)
+                            Text(circle.name)
+                                .tag(circle.id)
                         }
                     }
                     .onChange(of: wd.circleID) {
@@ -88,11 +92,14 @@ struct Life360DebugView: View {
 
                 if !wd.members.isEmpty {
                     Picker(
-                        "Member to inspect",
+                        "Member",
                         selection: Binding(
-                            get: { wd.selectedMemberID ?? "" },
+                            get: {
+                                wd.selectedMemberID ?? ""
+                            },
                             set: {
-                                wd.selectedMemberID = $0.isEmpty ? nil : $0
+                                wd.selectedMemberID =
+                                    $0.isEmpty ? nil : $0
                             }
                         )
                     ) {
@@ -119,7 +126,9 @@ struct Life360DebugView: View {
                     "Automatic polling",
                     isOn: Binding(
                         get: { wd.isRunning },
-                        set: { $0 ? wd.start() : wd.stop() }
+                        set: {
+                            $0 ? wd.start() : wd.stop()
+                        }
                     )
                 )
 
@@ -156,7 +165,10 @@ struct Life360DebugView: View {
                             : member.displayName
                     )
 
-                    Row(label: "Member ID", value: member.id)
+                    Row(
+                        label: "Member ID",
+                        value: member.id
+                    )
 
                     Row(
                         label: "Latitude",
@@ -173,17 +185,17 @@ struct Life360DebugView: View {
                     )
 
                     Row(
-                        label: "Backend speed (raw)",
+                        label: "Speed",
                         value: member.location?.speed ?? "—"
                     )
 
                     Row(
-                        label: "isDriving",
+                        label: "Driving",
                         value: member.isDriving ? "true" : "false"
                     )
 
                     Row(
-                        label: "User activity",
+                        label: "Activity",
                         value: member.activity
                     )
 
@@ -214,7 +226,7 @@ struct Life360DebugView: View {
 
             Section("Diagnostics") {
                 HStack {
-                    Text("Diagnostic messages")
+                    Text("Request log")
                     Spacer()
 
                     Button("Clear") {
@@ -225,18 +237,19 @@ struct Life360DebugView: View {
 
                 if let updated = diag.lastUpdated {
                     Text(
-                        "Updated: \(updated.formatted(date: .omitted, time: .standard))"
+                        "Updated: \(updated.formatted(
+                            date: .omitted,
+                            time: .standard
+                        ))"
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 }
 
                 if diag.messages.isEmpty {
-                    Text(
-                        "No diagnostics yet. Select a member and press Poll now."
-                    )
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
+                    Text("Press Poll now to run the test.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 } else {
                     ForEach(
                         Array(diag.messages.enumerated()),
@@ -248,7 +261,10 @@ struct Life360DebugView: View {
                                 design: .monospaced
                             ))
                             .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(
+                                maxWidth: .infinity,
+                                alignment: .leading
+                            )
                     }
 
                     Button("Copy diagnostics") {
@@ -260,9 +276,12 @@ struct Life360DebugView: View {
                 }
             }
 
-            Section {
+            Section("About") {
                 Text(
-                    "This is an experimental, read-only Life360 diagnostic. It displays response field names, not private location values. Life360's unofficial endpoint may change or stop working."
+                    "Experimental read-only Life360 diagnostics. " +
+                    "The app checks member details and displays " +
+                    "available location fields. This uses an " +
+                    "unofficial endpoint that may change."
                 )
                 .font(.footnote)
                 .foregroundStyle(.secondary)
